@@ -1,20 +1,15 @@
 import { Router } from "express";
 import { eq, asc } from "drizzle-orm";
 import { db, messagesTable, insertMessageSchema } from "@workspace/db";
-import { requireAuth, getUserId } from "../middlewares/auth";
+import { requireAuth } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 
 const router = Router({ mergeParams: true });
 
-// GET /api/chats/:chatId/messages
 router.get("/", requireAuth, async (req, res) => {
   try {
-    const chatId = parseInt(req.params.chatId);
-    const messages = await db
-      .select()
-      .from(messagesTable)
-      .where(eq(messagesTable.chatId, chatId))
-      .orderBy(asc(messagesTable.createdAt));
+    const chatId = parseInt(req.params.chatId as string);
+    const messages = await db.select().from(messagesTable).where(eq(messagesTable.chatId, chatId)).orderBy(asc(messagesTable.createdAt));
     res.json(messages);
   } catch (err) {
     logger.error({ err }, "Failed to list messages");
@@ -22,10 +17,9 @@ router.get("/", requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/chats/:chatId/messages
 router.post("/", requireAuth, async (req, res) => {
   try {
-    const chatId = parseInt(req.params.chatId);
+    const chatId = parseInt(req.params.chatId as string);
     const parsed = insertMessageSchema.parse({ ...req.body, chatId });
     const [message] = await db.insert(messagesTable).values(parsed).returning();
     res.status(201).json(message);

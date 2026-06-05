@@ -106,8 +106,9 @@ router.post("/chat", requireAuth, async (req: Request, res: Response) => {
         fullContent += delta;
         res.write(`data: ${JSON.stringify({ delta, done: false })}\n\n`);
       }
-      if (chunk.usage) {
-        tokensUsed = chunk.usage.total_tokens ?? 0;
+      const usage = (chunk as unknown as { usage?: { total_tokens?: number } }).usage;
+      if (usage) {
+        tokensUsed = usage.total_tokens ?? 0;
       }
     }
 

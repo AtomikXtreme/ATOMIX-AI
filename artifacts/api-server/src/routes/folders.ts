@@ -6,33 +6,19 @@ import { logger } from "../lib/logger";
 
 const router = Router();
 
-// GET /api/folders
 router.get("/", requireAuth, async (req, res) => {
   try {
     const userId = getUserId(req);
-    const folders = await db
-      .select()
-      .from(foldersTable)
-      .where(eq(foldersTable.userId, userId));
-
+    const folders = await db.select().from(foldersTable).where(eq(foldersTable.userId, userId));
     const result = await Promise.all(
       folders.map(async (folder) => {
         const [chatCount] = await db
           .select({ count: count() })
           .from(chatsTable)
-          .where(
-            and(
-              eq(chatsTable.userId, userId),
-              eq(chatsTable.folderId, folder.id),
-            ),
-          );
-        return {
-          ...folder,
-          chatCount: Number(chatCount.count),
-        };
-      }),
+          .where(and(eq(chatsTable.userId, userId), eq(chatsTable.folderId, folder.id)));
+        return { ...folder, chatCount: Number(chatCount.count) };
+      })
     );
-
     res.json(result);
   } catch (err) {
     logger.error({ err }, "Failed to list folders");
@@ -40,7 +26,6 @@ router.get("/", requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/folders
 router.post("/", requireAuth, async (req, res) => {
   try {
     const userId = getUserId(req);
@@ -53,19 +38,12 @@ router.post("/", requireAuth, async (req, res) => {
   }
 });
 
-// DELETE /api/folders/:id
 router.delete("/:id", requireAuth, async (req, res) => {
   try {
     const userId = getUserId(req);
-    const id = parseInt(req.params.id);
-    // Move chats out of folder
-    await db
-      .update(chatsTable)
-      .set({ folderId: null })
-      .where(and(eq(chatsTable.userId, userId), eq(chatsTable.folderId, id)));
-    await db
-      .delete(foldersTable)
-      .where(and(eq(foldersTable.id, id), eq(foldersTable.userId, userId)));
+    const id = parseInt(req.params.id as string);
+    await db.update(chatsTable).set({ folderId: null }).where(and(eq(chatsTable.userId, userId), eq(chatsTable.folderId, id)));
+    await db.delete(foldersTable).where(and(eq(foldersTable.id, id), eq(foldersTable.userId, userId)));
     res.status(204).send();
   } catch (err) {
     logger.error({ err }, "Failed to delete folder");

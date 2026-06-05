@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, agentsTable, insertAgentSchema } from "@workspace/db";
 import { requireAuth, getUserId } from "../middlewares/auth";
 import { logger } from "../lib/logger";
@@ -24,48 +24,38 @@ const DEFAULT_AGENTS = [
   {
     name: "Writing Agent",
     description: "Professional writer for all content types — essays, emails, stories, reports, and marketing copy.",
-    systemPrompt: "You are a professional writer and editor. Help create compelling, clear, and engaging content tailored to the intended audience. Adapt your tone and style appropriately — from formal business writing to creative fiction. Focus on clarity, impact, and proper structure. Offer to refine and iterate on content.",
+    systemPrompt: "You are a professional writer and editor. Help create compelling, clear, and engaging content tailored to the intended audience. Adapt your tone and style appropriately — from formal business writing to creative fiction. Focus on clarity, impact, and proper structure.",
     category: "Writing",
     isDefault: true,
   },
   {
     name: "Study Agent",
     description: "Expert tutor that breaks down complex topics, creates study materials, and tests your knowledge.",
-    systemPrompt: "You are an expert educator and tutor. Break down complex topics into digestible concepts, use analogies and examples, create study materials, quiz the student, and adapt to their learning style. Be encouraging, patient, and thorough. Help build deep understanding, not just surface-level knowledge.",
+    systemPrompt: "You are an expert educator and tutor. Break down complex topics into digestible concepts, use analogies and examples, create study materials, quiz the student, and adapt to their learning style. Be encouraging, patient, and thorough.",
     category: "Study",
     isDefault: true,
   },
   {
     name: "Business Agent",
     description: "Strategic business advisor for market analysis, business plans, financial modeling, and growth strategy.",
-    systemPrompt: "You are a senior business strategy consultant with expertise in market analysis, financial modeling, business planning, and growth strategy. Provide data-driven insights, identify opportunities and risks, offer actionable recommendations, and think like an experienced executive. Be direct, analytical, and focused on business outcomes.",
+    systemPrompt: "You are a senior business strategy consultant with expertise in market analysis, financial modeling, business planning, and growth strategy. Provide data-driven insights, identify opportunities and risks, offer actionable recommendations, and think like an experienced executive.",
     category: "Business",
     isDefault: true,
   },
 ];
 
 async function ensureDefaultAgents(userId: string) {
-  const existing = await db
-    .select()
-    .from(agentsTable)
-    .where(eq(agentsTable.userId, userId));
-
+  const existing = await db.select().from(agentsTable).where(eq(agentsTable.userId, userId));
   if (existing.filter((a) => a.isDefault).length === 0) {
-    await db.insert(agentsTable).values(
-      DEFAULT_AGENTS.map((a) => ({ ...a, userId })),
-    );
+    await db.insert(agentsTable).values(DEFAULT_AGENTS.map((a) => ({ ...a, userId })));
   }
 }
 
-// GET /api/agents
 router.get("/", requireAuth, async (req, res) => {
   try {
     const userId = getUserId(req);
     await ensureDefaultAgents(userId);
-    const agents = await db
-      .select()
-      .from(agentsTable)
-      .where(eq(agentsTable.userId, userId));
+    const agents = await db.select().from(agentsTable).where(eq(agentsTable.userId, userId));
     res.json(agents);
   } catch (err) {
     logger.error({ err }, "Failed to list agents");
@@ -73,7 +63,6 @@ router.get("/", requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/agents
 router.post("/", requireAuth, async (req, res) => {
   try {
     const userId = getUserId(req);
@@ -86,16 +75,11 @@ router.post("/", requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/agents/:id
 router.get("/:id", requireAuth, async (req, res) => {
   try {
-    const userId = getUserId(req);
-    const id = parseInt(req.params.id);
-    const [agent] = await db
-      .select()
-      .from(agentsTable)
-      .where(eq(agentsTable.id, id));
-    if (!agent) return res.status(404).json({ error: "Agent not found" });
+    const id = parseInt(req.params.id as string);
+    const [agent] = await db.select().from(agentsTable).where(eq(agentsTable.id, id));
+    if (!agent) { res.status(404).json({ error: "Agent not found" }); return; }
     res.json(agent);
   } catch (err) {
     logger.error({ err }, "Failed to get agent");
@@ -103,11 +87,9 @@ router.get("/:id", requireAuth, async (req, res) => {
   }
 });
 
-// PATCH /api/agents/:id
 router.patch("/:id", requireAuth, async (req, res) => {
   try {
-    const userId = getUserId(req);
-    const id = parseInt(req.params.id);
+    const id = parseInt(req.params.id as string);
     const { name, description, systemPrompt, category, avatar } = req.body;
     const updates: Partial<typeof agentsTable.$inferInsert> = {};
     if (name !== undefined) updates.name = name;
@@ -115,13 +97,8 @@ router.patch("/:id", requireAuth, async (req, res) => {
     if (systemPrompt !== undefined) updates.systemPrompt = systemPrompt;
     if (category !== undefined) updates.category = category;
     if (avatar !== undefined) updates.avatar = avatar;
-
-    const [agent] = await db
-      .update(agentsTable)
-      .set(updates)
-      .where(eq(agentsTable.id, id))
-      .returning();
-    if (!agent) return res.status(404).json({ error: "Agent not found" });
+    const [agent] = await db.update(agentsTable).set(updates).where(eq(agentsTable.id, id)).returning();
+    if (!agent) { res.status(404).json({ error: "Agent not found" }); return; }
     res.json(agent);
   } catch (err) {
     logger.error({ err }, "Failed to update agent");
@@ -129,10 +106,9 @@ router.patch("/:id", requireAuth, async (req, res) => {
   }
 });
 
-// DELETE /api/agents/:id
 router.delete("/:id", requireAuth, async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = parseInt(req.params.id as string);
     await db.delete(agentsTable).where(eq(agentsTable.id, id));
     res.status(204).send();
   } catch (err) {
