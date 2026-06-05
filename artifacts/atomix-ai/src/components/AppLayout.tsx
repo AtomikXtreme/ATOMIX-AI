@@ -4,6 +4,23 @@ import { motion } from "framer-motion";
 import { MessageSquare, Users, BrainCircuit, Database, Image as ImageIcon, LayoutDashboard, Settings, Search, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const sidebarVariants = {
+  hidden: {},
+  visible: {
+    transition: { staggerChildren: 0.055, delayChildren: 0.05 },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 8, filter: "blur(4px)" },
+  visible: {
+    opacity: 1,
+    y: 0,
+    filter: "blur(0px)",
+    transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] },
+  },
+};
+
 export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden">
@@ -30,55 +47,75 @@ function Sidebar() {
 
   return (
     <div className="w-[280px] h-full flex flex-col bg-background border-r border-white/5 pt-6 pb-4">
-      <div className="px-6 mb-8 flex items-center gap-3">
+      {/* Logo */}
+      <motion.div
+        className="px-6 mb-8 flex items-center gap-3"
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      >
         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-cyan-500 flex items-center justify-center shadow-[0_0_15px_rgba(139,92,246,0.3)]">
           <BrainCircuit className="w-5 h-5 text-white" />
         </div>
         <span className="font-bold tracking-widest text-lg bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">ATOMIX</span>
-      </div>
+      </motion.div>
 
-      <div className="flex-1 px-3 space-y-1 overflow-y-auto">
+      {/* Nav links with stagger */}
+      <motion.div
+        className="flex-1 px-3 space-y-1 overflow-y-auto"
+        variants={sidebarVariants}
+        initial="hidden"
+        animate="visible"
+      >
         {links.map((link) => {
           const isActive = location === link.href || location.startsWith(link.href + "/");
           return (
-            <Link key={link.href} href={link.href} className="block">
-              <div
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all relative group",
-                  isActive ? "text-white bg-white/10" : "text-gray-400 hover:text-white hover:bg-white/5"
-                )}
-              >
-                {isActive && (
-                  <motion.div
-                    layoutId="sidebar-active"
-                    className="absolute inset-0 bg-primary/20 rounded-xl border border-primary/30"
-                    initial={false}
-                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10">{link.icon}</span>
-                <span className="relative z-10 font-medium">{link.label}</span>
-              </div>
-            </Link>
+            <motion.div key={link.href} variants={itemVariants}>
+              <Link href={link.href} className="block">
+                <div
+                  className={cn(
+                    "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all relative group cursor-pointer",
+                    isActive ? "text-white bg-white/10" : "text-gray-400 hover:text-white hover:bg-white/5"
+                  )}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="sidebar-active"
+                      className="absolute inset-0 bg-primary/20 rounded-xl border border-primary/30"
+                      initial={false}
+                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    />
+                  )}
+                  <span className="relative z-10">{link.icon}</span>
+                  <span className="relative z-10 font-medium">{link.label}</span>
+                </div>
+              </Link>
+            </motion.div>
           );
         })}
-      </div>
+      </motion.div>
 
-      <div className="px-3 mt-auto pt-4 border-t border-white/5 space-y-1">
+      {/* Bottom links */}
+      <motion.div
+        className="px-3 mt-auto pt-4 border-t border-white/5 space-y-1"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      >
         <Link href="/settings" className="block">
           <div className={cn(
-            "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all",
+            "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all cursor-pointer",
             location === "/settings" ? "text-white bg-white/10" : "text-gray-400 hover:text-white hover:bg-white/5"
           )}>
             <Settings size={18} />
             <span className="font-medium">Settings</span>
           </div>
         </Link>
-        <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-400 hover:text-destructive hover:bg-destructive/10 transition-all">
+        <button data-no-animate className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-400 hover:text-destructive hover:bg-destructive/10 transition-all">
           <LogOut size={18} />
           <span className="font-medium">Log out</span>
         </button>
-      </div>
+      </motion.div>
     </div>
   );
 }

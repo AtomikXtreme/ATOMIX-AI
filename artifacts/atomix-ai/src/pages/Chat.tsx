@@ -214,10 +214,10 @@ export default function Chat() {
                   </div>
                   <div className={`max-w-[80%] rounded-2xl p-4 ${msg.role === "user" ? "bg-white/5 text-white" : "text-gray-200"}`}>
                     {msg.role === "assistant" && msg.content === "" ? (
-                      <span className="flex gap-1 items-center">
-                        <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                        <span className="w-2 h-2 rounded-full bg-primary animate-pulse delay-75" />
-                        <span className="w-2 h-2 rounded-full bg-primary animate-pulse delay-150" />
+                      <span className="flex gap-1.5 items-center h-5 px-1">
+                        <span className="typing-dot w-2 h-2 rounded-full bg-primary" />
+                        <span className="typing-dot w-2 h-2 rounded-full bg-violet-400" />
+                        <span className="typing-dot w-2 h-2 rounded-full bg-cyan-400" />
                       </span>
                     ) : (
                       <div className="prose prose-invert max-w-none">

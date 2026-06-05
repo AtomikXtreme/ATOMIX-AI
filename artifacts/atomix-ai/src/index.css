@@ -115,3 +115,61 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes float-in-fast {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Float-in on every button — stagger via nth-child */
+button:not([data-no-animate]),
+[role="button"]:not([data-no-animate]) {
+  animation: float-in-fast 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Stagger siblings — each button delays a little more */
+button:nth-child(1):not([data-no-animate]),
+[role="button"]:nth-child(1):not([data-no-animate]) { animation-delay: 0ms; }
+button:nth-child(2):not([data-no-animate]),
+[role="button"]:nth-child(2):not([data-no-animate]) { animation-delay: 40ms; }
+button:nth-child(3):not([data-no-animate]),
+[role="button"]:nth-child(3):not([data-no-animate]) { animation-delay: 80ms; }
+button:nth-child(4):not([data-no-animate]),
+[role="button"]:nth-child(4):not([data-no-animate]) { animation-delay: 120ms; }
+button:nth-child(5):not([data-no-animate]),
+[role="button"]:nth-child(5):not([data-no-animate]) { animation-delay: 160ms; }
+button:nth-child(6):not([data-no-animate]),
+[role="button"]:nth-child(6):not([data-no-animate]) { animation-delay: 200ms; }
+button:nth-child(n+7):not([data-no-animate]),
+[role="button"]:nth-child(n+7):not([data-no-animate]) { animation-delay: 240ms; }
+
+/* Typing indicator dots */
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-6px); opacity: 1; }
+}
+
+.typing-dot {
+  animation: typing-bounce 1.2s ease-in-out infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
