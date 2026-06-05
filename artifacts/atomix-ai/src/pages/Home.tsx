@@ -40,6 +40,9 @@ export default function Home() {
               </Button>
             </Link>
           </div>
+          <p className="text-xs text-gray-600 pt-2 tracking-widest uppercase">
+            Developed &amp; made by <span className="text-gray-500">Atomic</span> <span className="text-violet-500/60">aka Arnav</span>
+          </p>
         </motion.div>
 
         <motion.div 
