@@ -1,0 +1,147 @@
+import { Router, Request, Response } from "express";
+import { eq, asc, desc } from "drizzle-orm";
+import { db, chatsTable, messagesTable, memoriesTable, agentsTable } from "@workspace/db";
+import { requireAuth, getUserId } from "../middlewares/auth";
+import { getGroq } from "../lib/groq";
+import { logger } from "../lib/logger";
+
+const router = Router();
+
+// POST /api/stream/chat
+router.post("/chat", requireAuth, async (req: Request, res: Response) => {
+  const userId = getUserId(req);
+  const { chatId, message, model, agentId, useMemory } = req.body;
+
+  if (!chatId || !message) {
+    res.status(400).json({ error: "chatId and message are required" });
+    return;
+  }
+
+  // Set SSE headers
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+
+  try {
+    // Save user message
+    const [userMsg] = await db
+      .insert(messagesTable)
+      .values({
+        chatId: parseInt(chatId),
+        role: "user",
+        content: message,
+        model: model || "llama-3.3-70b-versatile",
+      })
+      .returning();
+
+    // Get conversation history (last 20 messages)
+    const history = await db
+      .select()
+      .from(messagesTable)
+      .where(eq(messagesTable.chatId, parseInt(chatId)))
+      .orderBy(asc(messagesTable.createdAt));
+
+    // Build system prompt
+    let systemPrompt =
+      "You are ATOMIX AI, a highly capable and intelligent assistant. Be helpful, accurate, and concise.";
+
+    // Add agent system prompt if specified
+    if (agentId) {
+      const [agent] = await db
+        .select()
+        .from(agentsTable)
+        .where(eq(agentsTable.id, parseInt(agentId)));
+      if (agent) {
+        systemPrompt = agent.systemPrompt;
+      }
+    }
+
+    // Add memories if enabled
+    if (useMemory) {
+      const memories = await db
+        .select()
+        .from(memoriesTable)
+        .where(eq(memoriesTable.userId, userId))
+        .orderBy(desc(memoriesTable.updatedAt))
+        .limit(10);
+
+      if (memories.length > 0) {
+        const memoryContext = memories
+          .map((m) => `[${m.type}]: ${m.content}`)
+          .join("\n");
+        systemPrompt += `\n\nUser memories and context:\n${memoryContext}`;
+      }
+    }
+
+    // Build messages array
+    const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+      { role: "system", content: systemPrompt },
+      ...history
+        .filter((m) => m.role === "user" || m.role === "assistant")
+        .slice(-20)
+        .map((m) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content,
+        })),
+    ];
+
+    // Stream from Groq
+    const selectedModel = model || "llama-3.3-70b-versatile";
+    let fullContent = "";
+    let tokensUsed = 0;
+
+    const stream = await getGroq().chat.completions.create({
+      model: selectedModel,
+      messages,
+      max_tokens: 2048,
+      temperature: 0.7,
+      stream: true,
+    });
+
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta?.content || "";
+      if (delta) {
+        fullContent += delta;
+        res.write(`data: ${JSON.stringify({ delta, done: false })}\n\n`);
+      }
+      if (chunk.usage) {
+        tokensUsed = chunk.usage.total_tokens ?? 0;
+      }
+    }
+
+    // Save assistant message
+    await db.insert(messagesTable).values({
+      chatId: parseInt(chatId),
+      role: "assistant",
+      content: fullContent,
+      model: selectedModel,
+      tokensUsed,
+    });
+
+    // Update chat title if it's the first message
+    const chat = await db
+      .select()
+      .from(chatsTable)
+      .where(eq(chatsTable.id, parseInt(chatId)))
+      .limit(1);
+
+    if (chat[0]?.title === "New Chat" && message.length > 0) {
+      const title = message.slice(0, 50) + (message.length > 50 ? "..." : "");
+      await db
+        .update(chatsTable)
+        .set({ title })
+        .where(eq(chatsTable.id, parseInt(chatId)));
+    }
+
+    res.write(`data: ${JSON.stringify({ done: true, tokensUsed, messageId: userMsg.id })}\n\n`);
+    res.end();
+  } catch (err) {
+    logger.error({ err }, "Stream error");
+    res.write(`data: ${JSON.stringify({ error: "Stream failed", done: true })}\n\n`);
+    res.end();
+  }
+});
+
+export default router;

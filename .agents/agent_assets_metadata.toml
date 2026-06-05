@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "vXcaeug6Xd545dAMIXbnA"
+uri = "file://artifacts/atomix-ai/public/hero-bg.png"
+type = "image"
+title = "Futuristic AI command center hero"

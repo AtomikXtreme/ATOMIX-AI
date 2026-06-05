@@ -1,22 +1,39 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: ATOMIX AI Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: chats
+    description: Chat management
+  - name: messages
+    description: Message operations
+  - name: agents
+    description: AI Agents
+  - name: memories
+    description: Memory system
+  - name: files
+    description: Knowledge base files
+  - name: settings
+    description: User settings
+  - name: analytics
+    description: Dashboard analytics
+  - name: images
+    description: Image generation
+  - name: stream
+    description: AI streaming
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +41,809 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── CHATS ───────────────────────────────────────────────────────
+  /chats:
+    get:
+      operationId: listChats
+      tags: [chats]
+      summary: List all chats
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: pinned
+          in: query
+          schema: { type: boolean }
+        - name: folderId
+          in: query
+          schema: { type: ["integer", "null"] }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Chat" }
+    post:
+      operationId: createChat
+      tags: [chats]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Chat" }
+
+  /chats/{id}:
+    get:
+      operationId: getChat
+      tags: [chats]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Chat" }
+    patch:
+      operationId: updateChat
+      tags: [chats]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Chat" }
+    delete:
+      operationId: deleteChat
+      tags: [chats]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /chats/{id}/pin:
+    patch:
+      operationId: pinChat
+      tags: [chats]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PinInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Chat" }
+
+  # ─── MESSAGES ────────────────────────────────────────────────────
+  /chats/{chatId}/messages:
+    get:
+      operationId: listMessages
+      tags: [messages]
+      parameters:
+        - name: chatId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Message" }
+    post:
+      operationId: createMessage
+      tags: [messages]
+      parameters:
+        - name: chatId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+
+  /messages/{id}:
+    patch:
+      operationId: updateMessage
+      tags: [messages]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+    delete:
+      operationId: deleteMessage
+      tags: [messages]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── AI STREAM ────────────────────────────────────────────────────
+  /stream/chat:
+    post:
+      operationId: streamChat
+      tags: [stream]
+      summary: Stream AI response
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StreamChatInput" }
+      responses:
+        "200":
+          description: Streaming SSE response
+          content:
+            text/event-stream:
+              schema: { type: string }
+
+  # ─── AGENTS ──────────────────────────────────────────────────────
+  /agents:
+    get:
+      operationId: listAgents
+      tags: [agents]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Agent" }
+    post:
+      operationId: createAgent
+      tags: [agents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Agent" }
+
+  /agents/{id}:
+    get:
+      operationId: getAgent
+      tags: [agents]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Agent" }
+    patch:
+      operationId: updateAgent
+      tags: [agents]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AgentUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Agent" }
+    delete:
+      operationId: deleteAgent
+      tags: [agents]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── MEMORIES ────────────────────────────────────────────────────
+  /memories:
+    get:
+      operationId: listMemories
+      tags: [memories]
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Memory" }
+    post:
+      operationId: createMemory
+      tags: [memories]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemoryInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Memory" }
+
+  /memories/{id}:
+    patch:
+      operationId: updateMemory
+      tags: [memories]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemoryUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Memory" }
+    delete:
+      operationId: deleteMemory
+      tags: [memories]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── FILES / KNOWLEDGE BASE ───────────────────────────────────────
+  /files:
+    get:
+      operationId: listFiles
+      tags: [files]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/KnowledgeFile" }
+
+  /files/{id}:
+    delete:
+      operationId: deleteFile
+      tags: [files]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  /files/search:
+    post:
+      operationId: searchFiles
+      tags: [files]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FileSearchInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileSearchResult" }
+
+  # ─── SETTINGS ─────────────────────────────────────────────────────
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserSettings" }
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettingsUpdate" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserSettings" }
+
+  # ─── ANALYTICS / DASHBOARD ────────────────────────────────────────
+  /analytics/summary:
+    get:
+      operationId: getAnalyticsSummary
+      tags: [analytics]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsSummary" }
+
+  /analytics/admin:
+    get:
+      operationId: getAdminAnalytics
+      tags: [analytics]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAnalytics" }
+
+  # ─── IMAGE GENERATION ─────────────────────────────────────────────
+  /images/generate:
+    post:
+      operationId: generateImage
+      tags: [images]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImageGenerateInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GeneratedImage" }
+
+  /images:
+    get:
+      operationId: listImages
+      tags: [images]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/GeneratedImage" }
+
+  /images/{id}:
+    delete:
+      operationId: deleteImage
+      tags: [images]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── FOLDERS ──────────────────────────────────────────────────────
+  /folders:
+    get:
+      operationId: listFolders
+      tags: [chats]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Folder" }
+    post:
+      operationId: createFolder
+      tags: [chats]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FolderInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Folder" }
+
+  /folders/{id}:
+    delete:
+      operationId: deleteFolder
+      tags: [chats]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
-        status:
-          type: string
-      required:
-        - status
+        status: { type: string }
 
+    # ── Chat ──
+    Chat:
+      type: object
+      required: [id, title, model, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        model: { type: string }
+        agentId: { type: ["integer", "null"] }
+        folderId: { type: ["integer", "null"] }
+        pinned: { type: boolean }
+        messageCount: { type: integer }
+        lastMessage: { type: ["string", "null"] }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+
+    ChatInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+        model: { type: string }
+        agentId: { type: ["integer", "null"] }
+        folderId: { type: ["integer", "null"] }
+
+    ChatUpdate:
+      type: object
+      properties:
+        title: { type: string }
+        model: { type: string }
+        folderId: { type: ["integer", "null"] }
+
+    PinInput:
+      type: object
+      required: [pinned]
+      properties:
+        pinned: { type: boolean }
+
+    # ── Message ──
+    Message:
+      type: object
+      required: [id, chatId, role, content, createdAt]
+      properties:
+        id: { type: integer }
+        chatId: { type: integer }
+        role: { type: string }
+        content: { type: string }
+        model: { type: ["string", "null"] }
+        tokensUsed: { type: ["integer", "null"] }
+        createdAt: { type: string }
+
+    MessageInput:
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string }
+        content: { type: string }
+        model: { type: ["string", "null"] }
+        tokensUsed: { type: ["integer", "null"] }
+
+    MessageUpdate:
+      type: object
+      properties:
+        content: { type: string }
+
+    # ── Stream ──
+    StreamChatInput:
+      type: object
+      required: [chatId, message, model]
+      properties:
+        chatId: { type: integer }
+        message: { type: string }
+        model: { type: string }
+        agentId: { type: ["integer", "null"] }
+        useMemory: { type: boolean }
+
+    # ── Agent ──
+    Agent:
+      type: object
+      required: [id, name, description, systemPrompt, category, isDefault, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        systemPrompt: { type: string }
+        category: { type: string }
+        avatar: { type: ["string", "null"] }
+        isDefault: { type: boolean }
+        createdAt: { type: string }
+
+    AgentInput:
+      type: object
+      required: [name, description, systemPrompt, category]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        systemPrompt: { type: string }
+        category: { type: string }
+        avatar: { type: string }
+
+    AgentUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        systemPrompt: { type: string }
+        category: { type: string }
+        avatar: { type: string }
+
+    # ── Memory ──
+    Memory:
+      type: object
+      required: [id, content, type, createdAt]
+      properties:
+        id: { type: integer }
+        content: { type: string }
+        type: { type: string }
+        tags: { type: ["string", "null"] }
+        createdAt: { type: string }
+        updatedAt: { type: string }
+
+    MemoryInput:
+      type: object
+      required: [content, type]
+      properties:
+        content: { type: string }
+        type: { type: string }
+        tags: { type: string }
+
+    MemoryUpdate:
+      type: object
+      properties:
+        content: { type: string }
+        type: { type: string }
+        tags: { type: string }
+
+    # ── Knowledge File ──
+    KnowledgeFile:
+      type: object
+      required: [id, filename, mimeType, sizeBytes, status, createdAt]
+      properties:
+        id: { type: integer }
+        filename: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: integer }
+        status: { type: string }
+        chunkCount: { type: ["integer", "null"] }
+        createdAt: { type: string }
+
+    FileSearchInput:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string }
+        fileIds: { type: array, items: { type: integer } }
+        limit: { type: integer }
+
+    FileSearchResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/FileChunkResult" }
+
+    FileChunkResult:
+      type: object
+      required: [fileId, filename, chunk, score]
+      properties:
+        fileId: { type: integer }
+        filename: { type: string }
+        chunk: { type: string }
+        score: { type: number }
+
+    # ── Settings ──
+    UserSettings:
+      type: object
+      required: [id, userId]
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        theme: { type: string }
+        defaultModel: { type: string }
+        temperature: { type: number }
+        maxTokens: { type: integer }
+        voiceEnabled: { type: boolean }
+        memoryEnabled: { type: boolean }
+        streamingEnabled: { type: boolean }
+        language: { type: string }
+
+    SettingsUpdate:
+      type: object
+      properties:
+        theme: { type: string }
+        defaultModel: { type: string }
+        temperature: { type: number }
+        maxTokens: { type: integer }
+        voiceEnabled: { type: boolean }
+        memoryEnabled: { type: boolean }
+        streamingEnabled: { type: boolean }
+        language: { type: string }
+
+    # ── Analytics ──
+    AnalyticsSummary:
+      type: object
+      required: [totalChats, totalMessages, tokensUsed, filesUploaded, memoriesCount, modelsUsed]
+      properties:
+        totalChats: { type: integer }
+        totalMessages: { type: integer }
+        tokensUsed: { type: integer }
+        filesUploaded: { type: integer }
+        memoriesCount: { type: integer }
+        modelsUsed:
+          type: array
+          items: { $ref: "#/components/schemas/ModelUsage" }
+        recentActivity:
+          type: array
+          items: { $ref: "#/components/schemas/ActivityItem" }
+
+    ModelUsage:
+      type: object
+      required: [model, count, tokens]
+      properties:
+        model: { type: string }
+        count: { type: integer }
+        tokens: { type: integer }
+
+    ActivityItem:
+      type: object
+      required: [type, label, timestamp]
+      properties:
+        type: { type: string }
+        label: { type: string }
+        timestamp: { type: string }
+
+    AdminAnalytics:
+      type: object
+      required: [totalUsers, activeUsers, totalChats, totalMessages, totalTokens, errorCount]
+      properties:
+        totalUsers: { type: integer }
+        activeUsers: { type: integer }
+        totalChats: { type: integer }
+        totalMessages: { type: integer }
+        totalTokens: { type: integer }
+        errorCount: { type: integer }
+        topModels:
+          type: array
+          items: { $ref: "#/components/schemas/ModelUsage" }
+
+    # ── Images ──
+    ImageGenerateInput:
+      type: object
+      required: [prompt]
+      properties:
+        prompt: { type: string }
+        style: { type: string }
+        size: { type: string }
+
+    GeneratedImage:
+      type: object
+      required: [id, prompt, url, createdAt]
+      properties:
+        id: { type: integer }
+        prompt: { type: string }
+        url: { type: string }
+        style: { type: ["string", "null"] }
+        size: { type: ["string", "null"] }
+        createdAt: { type: string }
+
+    # ── Folders ──
+    Folder:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        color: { type: ["string", "null"] }
+        chatCount: { type: integer }
+        createdAt: { type: string }
+
+    FolderInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        color: { type: string }
