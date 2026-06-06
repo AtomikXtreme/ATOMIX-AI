@@ -183,6 +183,8 @@ export default function Chat() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const typewriterQueue = useRef<string>("");
+  const typewriterInterval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -228,6 +230,21 @@ export default function Chat() {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
 
+    // Reset typewriter queue and start draining interval
+    typewriterQueue.current = "";
+    if (typewriterInterval.current) clearInterval(typewriterInterval.current);
+
+    // Drain ~3 chars per tick at 12ms → ~250 chars/sec (fast, premium feel)
+    typewriterInterval.current = setInterval(() => {
+      const q = typewriterQueue.current;
+      if (q.length === 0) return;
+      const chunk = q.slice(0, 3);
+      typewriterQueue.current = q.slice(3);
+      setMessages(prev =>
+        prev.map(m => m.id === botId ? { ...m, content: m.content + chunk } : m)
+      );
+    }, 12);
+
     try {
       const res = await fetch("/api/stream/chat", {
         method: "POST",
@@ -258,7 +275,8 @@ export default function Chat() {
             try {
               const data = JSON.parse(line.slice(6));
               if (data.delta) {
-                setMessages(prev => prev.map(m => m.id === botId ? { ...m, content: m.content + data.delta } : m));
+                // Push to typewriter queue instead of directly updating
+                typewriterQueue.current += data.delta;
               }
               if (data.done) {
                 queryClient.invalidateQueries({ queryKey: getListChatsQueryKey() });
@@ -267,13 +285,36 @@ export default function Chat() {
           }
         }
       }
+
+      // Wait for typewriter queue to fully drain before marking done
+      await new Promise<void>(resolve => {
+        const check = setInterval(() => {
+          if (typewriterQueue.current.length === 0) {
+            clearInterval(check);
+            resolve();
+          }
+        }, 16);
+      });
     } catch (err: unknown) {
+      // On abort or error, flush remaining queue instantly
+      if (typewriterQueue.current.length > 0) {
+        const remaining = typewriterQueue.current;
+        typewriterQueue.current = "";
+        setMessages(prev =>
+          prev.map(m => m.id === botId ? { ...m, content: m.content + remaining } : m)
+        );
+      }
       if (err instanceof Error && err.name !== "AbortError") {
         setMessages(prev => prev.map(m =>
           m.id === botId ? { ...m, content: m.content || "⚠️ Failed to get response. Please check your API key." } : m
         ));
       }
     } finally {
+      if (typewriterInterval.current) {
+        clearInterval(typewriterInterval.current);
+        typewriterInterval.current = null;
+      }
+      typewriterQueue.current = "";
       setIsStreaming(false);
     }
   };
