@@ -128,12 +128,39 @@ router.post("/chat", requireAuth, async (req: Request, res: Response) => {
       .where(eq(chatsTable.id, parseInt(chatId)))
       .limit(1);
 
-    if (chat[0]?.title === "New Chat" && message.length > 0) {
-      const title = message.slice(0, 50) + (message.length > 50 ? "..." : "");
-      await db
-        .update(chatsTable)
-        .set({ title })
-        .where(eq(chatsTable.id, parseInt(chatId)));
+    if ((chat[0]?.title === "New Chat" || chat[0]?.title === "New Conversation") && message.length > 0) {
+      // AI-generated smart title (fire-and-forget alongside memory extraction)
+      try {
+        const titleCompletion = await getGroq().chat.completions.create({
+          model: "gemma2-9b-it",
+          messages: [{
+            role: "user",
+            content: `Generate a short, punchy 3-5 word title for a chat conversation that starts with this message: "${message.slice(0, 200)}"
+
+Rules:
+- 3-5 words ONLY
+- No quotes, no punctuation at the end
+- Be specific and descriptive
+- Good examples: "Python Script Debugging Help", "React State Management", "Career Pivot Advice", "Explaining Black Holes Simply"
+
+Return ONLY the title, nothing else.`,
+          }],
+          max_tokens: 15,
+          temperature: 0.6,
+        });
+        const aiTitle = titleCompletion.choices[0]?.message?.content
+          ?.trim()
+          .replace(/^["']|["']$/g, "")
+          .slice(0, 60) ?? message.slice(0, 50);
+        await db
+          .update(chatsTable)
+          .set({ title: aiTitle })
+          .where(eq(chatsTable.id, parseInt(chatId)));
+      } catch {
+        // Fallback to truncated message
+        const fallback = message.slice(0, 50) + (message.length > 50 ? "…" : "");
+        await db.update(chatsTable).set({ title: fallback }).where(eq(chatsTable.id, parseInt(chatId)));
+      }
     }
 
     res.write(`data: ${JSON.stringify({ done: true, tokensUsed, messageId: userMsg.id })}\n\n`);

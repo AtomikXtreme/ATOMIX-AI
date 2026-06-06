@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import {
   Send, Bot, User, Mic, StopCircle, Plus, Search as SearchIcon,
   Settings, PanelLeft, Copy, Check, ChevronDown,
-  Code2, BookOpen, Telescope, Sparkles, Zap, Trash2, FileDown
+  Code2, BookOpen, Telescope, Sparkles, Zap, Trash2, FileDown, Pencil
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -182,6 +182,9 @@ export default function Chat() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -213,6 +216,30 @@ export default function Chat() {
     setActiveChatId(null);
     setActiveMode(null);
     setMessages([]);
+    setIsEditingTitle(false);
+    setDraftTitle("");
+  };
+
+  const saveTitle = async (newTitle: string) => {
+    const trimmed = newTitle.trim();
+    if (!trimmed || !activeChatId) { setIsEditingTitle(false); return; }
+    try {
+      await fetch(`/api/chats/${activeChatId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: trimmed }),
+      });
+      queryClient.invalidateQueries({ queryKey: getListChatsQueryKey() });
+    } finally {
+      setIsEditingTitle(false);
+    }
+  };
+
+  const startEditingTitle = () => {
+    const current = chats?.find(c => c.id === activeChatId)?.title ?? "New Conversation";
+    setDraftTitle(current);
+    setIsEditingTitle(true);
+    setTimeout(() => titleInputRef.current?.select(), 40);
   };
 
   const handleDeleteChat = (id: number) => {
@@ -508,16 +535,42 @@ export default function Chat() {
       <main className="flex-1 flex flex-col relative bg-black/40 shadow-[-10px_0_30px_-10px_rgba(0,0,0,0.5)] z-10 border-l border-white/5 h-full overflow-hidden">
         {/* Header */}
         <header className="h-14 border-b border-white/5 flex items-center px-4 justify-between bg-background/50 backdrop-blur-md sticky top-0 z-20 flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <button data-no-animate onClick={() => setSidebarOpen(!sidebarOpen)} className="text-gray-400 hover:text-white transition-colors">
+          <div className="flex items-center gap-3 min-w-0">
+            <button data-no-animate onClick={() => setSidebarOpen(!sidebarOpen)} className="text-gray-400 hover:text-white transition-colors flex-shrink-0">
               <PanelLeft className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-white text-sm">
-                {activeChatId ? (chats?.find(c => c.id === activeChatId)?.title || "Chat") : "New Chat"}
-              </span>
+            <div className="flex items-center gap-2 min-w-0">
+              {isEditingTitle ? (
+                <input
+                  ref={titleInputRef}
+                  value={draftTitle}
+                  onChange={e => setDraftTitle(e.target.value)}
+                  onBlur={() => saveTitle(draftTitle)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") saveTitle(draftTitle);
+                    if (e.key === "Escape") setIsEditingTitle(false);
+                  }}
+                  className="bg-white/10 border border-primary/40 rounded-lg px-2 py-1 text-sm text-white font-semibold focus:outline-none focus:border-primary w-56"
+                  maxLength={60}
+                  autoFocus
+                />
+              ) : (
+                <button
+                  data-no-animate
+                  onClick={activeChatId ? startEditingTitle : undefined}
+                  className={`font-semibold text-white text-sm truncate max-w-[200px] ${activeChatId ? "hover:text-primary transition-colors cursor-text" : "cursor-default"}`}
+                  title={activeChatId ? "Click to rename" : undefined}
+                >
+                  {activeChatId ? (chats?.find(c => c.id === activeChatId)?.title || "Chat") : "New Chat"}
+                </button>
+              )}
+              {activeChatId && !isEditingTitle && (
+                <button data-no-animate onClick={startEditingTitle} className="text-gray-600 hover:text-gray-300 transition-colors flex-shrink-0">
+                  <Pencil className="w-3 h-3" />
+                </button>
+              )}
               {activeMode && (
-                <span className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                <span className={`text-[10px] px-2 py-0.5 rounded-full border flex-shrink-0 ${
                   MODES.find(m => m.id === activeMode)?.color ?? ""
                 } ${MODES.find(m => m.id === activeMode)?.iconColor ?? ""}`}>
                   {MODES.find(m => m.id === activeMode)?.label}
@@ -562,10 +615,45 @@ export default function Chat() {
                 className="max-w-3xl mx-auto space-y-6 pb-32"
               >
                 {messages.length === 0 && (
-                  <div className="flex flex-col items-center justify-center h-[40vh] text-center opacity-40">
-                    <Bot className="w-10 h-10 text-white mb-3" />
-                    <p className="text-sm text-gray-400">Start the conversation…</p>
-                  </div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col items-center justify-center h-[44vh] text-center gap-5"
+                  >
+                    {/* Editable title at top of chat */}
+                    <div className="w-full max-w-md">
+                      <p className="text-xs text-gray-600 uppercase tracking-widest mb-2">Name this conversation</p>
+                      <input
+                        value={(() => {
+                          const t = chats?.find(c => c.id === activeChatId)?.title;
+                          return (t === "New Conversation" || t === "New Chat") ? "" : (t ?? "");
+                        })()}
+                        onChange={async e => {
+                          const val = e.target.value;
+                          if (!activeChatId) return;
+                          // Optimistic: save on change (debounced via blur)
+                          setDraftTitle(val);
+                        }}
+                        onBlur={e => {
+                          const val = e.target.value.trim();
+                          if (val && activeChatId) saveTitle(val);
+                        }}
+                        onKeyDown={e => {
+                          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                        }}
+                        placeholder="Give it a name, or let AI title it after your first message…"
+                        className="w-full bg-transparent border-b border-white/10 focus:border-primary/60 text-white text-lg font-semibold text-center pb-2 focus:outline-none placeholder:text-gray-700 placeholder:text-sm placeholder:font-normal transition-colors"
+                        maxLength={60}
+                      />
+                    </div>
+                    <div className="opacity-30 mt-2">
+                      <Bot className="w-8 h-8 text-white mx-auto mb-2" />
+                      <p className="text-xs text-gray-500">
+                        Type your first message below to begin
+                      </p>
+                    </div>
+                  </motion.div>
                 )}
                 {messages.map((msg) => (
                   <motion.div
