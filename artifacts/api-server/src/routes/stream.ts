@@ -138,6 +138,48 @@ router.post("/chat", requireAuth, async (req: Request, res: Response) => {
 
     res.write(`data: ${JSON.stringify({ done: true, tokensUsed, messageId: userMsg.id })}\n\n`);
     res.end();
+
+    // Fire-and-forget: auto-extract memories from this exchange
+    (async () => {
+      try {
+        const extractionPrompt = `You are a memory extraction assistant. Analyze this conversation exchange and extract 1-3 key facts about the USER (not the assistant) worth remembering for future conversations.
+
+Focus ONLY on: user preferences, personal goals, projects, expertise level, tools they use, things they mentioned about themselves.
+
+Return ONLY a valid JSON array of short strings (each under 100 chars). Example: ["User is building a mobile app with React Native","User prefers TypeScript over JavaScript"]
+
+If there is nothing meaningful to remember about the user, return [].
+
+User said: ${message}
+Assistant replied: ${fullContent.slice(0, 600)}`;
+
+        const extraction = await getGroq().chat.completions.create({
+          model: "gemma2-9b-it",
+          messages: [{ role: "user", content: extractionPrompt }],
+          max_tokens: 250,
+          temperature: 0.2,
+        });
+
+        const raw = extraction.choices[0]?.message?.content ?? "[]";
+        const jsonMatch = raw.match(/\[[\s\S]*?\]/);
+        if (jsonMatch) {
+          const facts: string[] = JSON.parse(jsonMatch[0]);
+          for (const fact of facts.slice(0, 3)) {
+            if (typeof fact === "string" && fact.length > 8 && fact.length < 200) {
+              await db.insert(memoriesTable).values({
+                userId,
+                content: fact,
+                type: "auto",
+                tags: "auto-generated",
+              });
+            }
+          }
+        }
+      } catch {
+        // Memory extraction is best-effort — never block the response
+      }
+    })();
+
   } catch (err) {
     logger.error({ err }, "Stream error");
     res.write(`data: ${JSON.stringify({ error: "Stream failed", done: true })}\n\n`);
