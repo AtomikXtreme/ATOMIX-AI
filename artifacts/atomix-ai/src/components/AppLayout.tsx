@@ -1,8 +1,9 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
-import { MessageSquare, Users, BrainCircuit, Database, Image as ImageIcon, LayoutDashboard, Settings, Search, LogOut } from "lucide-react";
+import { MessageSquare, Users, BrainCircuit, Database, Image as ImageIcon, LayoutDashboard, Settings, Search, LogOut, Command } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCommandPalette } from "@/components/CommandPalette";
 
 const sidebarVariants = {
   hidden: {},
@@ -34,6 +35,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
 function Sidebar() {
   const [location] = useLocation();
+  const { open } = useCommandPalette();
 
   const links = [
     { href: "/chat", icon: <MessageSquare size={18} />, label: "Chat" },
@@ -102,6 +104,19 @@ function Sidebar() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.45, ease: [0.16, 1, 0.3, 1] }}
       >
+        {/* ⌘K command palette trigger */}
+        <button
+          data-no-animate
+          onClick={open}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-all group"
+        >
+          <Command size={18} />
+          <span className="font-medium flex-1 text-left">Command</span>
+          <kbd className="text-[10px] flex items-center gap-0.5 bg-white/5 border border-white/10 rounded px-1.5 py-0.5 group-hover:border-white/20 transition-colors">
+            ⌘K
+          </kbd>
+        </button>
+
         <Link href="/settings" className="block">
           <div className={cn(
             "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all cursor-pointer",

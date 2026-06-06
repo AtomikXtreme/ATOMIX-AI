@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ClerkProvider, SignIn, SignUp, Show } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
+import { CommandPalette } from "@/components/CommandPalette";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import Chat from "@/pages/Chat";
@@ -146,20 +147,22 @@ function AppRoutes() {
     return (
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <Switch>
-            <Route path="/" component={Home} />
-            <Route path="/chat" component={Chat} />
-            <Route path="/agents" component={Agents} />
-            <Route path="/memory" component={Memory} />
-            <Route path="/knowledge" component={Knowledge} />
-            <Route path="/images" component={Images} />
-            <Route path="/dashboard" component={Dashboard} />
-            <Route path="/admin" component={Admin} />
-            <Route path="/settings" component={Settings} />
-            <Route path="/search" component={Search} />
-            <Route component={NotFound} />
-          </Switch>
-          <Toaster />
+          <CommandPalette>
+            <Switch>
+              <Route path="/" component={Home} />
+              <Route path="/chat" component={Chat} />
+              <Route path="/agents" component={Agents} />
+              <Route path="/memory" component={Memory} />
+              <Route path="/knowledge" component={Knowledge} />
+              <Route path="/images" component={Images} />
+              <Route path="/dashboard" component={Dashboard} />
+              <Route path="/admin" component={Admin} />
+              <Route path="/settings" component={Settings} />
+              <Route path="/search" component={Search} />
+              <Route component={NotFound} />
+            </Switch>
+            <Toaster />
+          </CommandPalette>
         </TooltipProvider>
       </QueryClientProvider>
     );
@@ -177,40 +180,42 @@ function AppRoutes() {
     >
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <Switch>
-            <Route path="/sign-in/*?" component={SignInPage} />
-            <Route path="/sign-up/*?" component={SignUpPage} />
-            <Route path="/" component={HomeRoute} />
-            <Route path="/chat">
-              {() => <ProtectedRoute component={Chat} />}
-            </Route>
-            <Route path="/agents">
-              {() => <ProtectedRoute component={Agents} />}
-            </Route>
-            <Route path="/memory">
-              {() => <ProtectedRoute component={Memory} />}
-            </Route>
-            <Route path="/knowledge">
-              {() => <ProtectedRoute component={Knowledge} />}
-            </Route>
-            <Route path="/images">
-              {() => <ProtectedRoute component={Images} />}
-            </Route>
-            <Route path="/dashboard">
-              {() => <ProtectedRoute component={Dashboard} />}
-            </Route>
-            <Route path="/admin">
-              {() => <ProtectedRoute component={Admin} />}
-            </Route>
-            <Route path="/settings">
-              {() => <ProtectedRoute component={Settings} />}
-            </Route>
-            <Route path="/search">
-              {() => <ProtectedRoute component={Search} />}
-            </Route>
-            <Route component={NotFound} />
-          </Switch>
-          <Toaster />
+          <CommandPalette>
+            <Switch>
+              <Route path="/sign-in/*?" component={SignInPage} />
+              <Route path="/sign-up/*?" component={SignUpPage} />
+              <Route path="/" component={HomeRoute} />
+              <Route path="/chat">
+                {() => <ProtectedRoute component={Chat} />}
+              </Route>
+              <Route path="/agents">
+                {() => <ProtectedRoute component={Agents} />}
+              </Route>
+              <Route path="/memory">
+                {() => <ProtectedRoute component={Memory} />}
+              </Route>
+              <Route path="/knowledge">
+                {() => <ProtectedRoute component={Knowledge} />}
+              </Route>
+              <Route path="/images">
+                {() => <ProtectedRoute component={Images} />}
+              </Route>
+              <Route path="/dashboard">
+                {() => <ProtectedRoute component={Dashboard} />}
+              </Route>
+              <Route path="/admin">
+                {() => <ProtectedRoute component={Admin} />}
+              </Route>
+              <Route path="/settings">
+                {() => <ProtectedRoute component={Settings} />}
+              </Route>
+              <Route path="/search">
+                {() => <ProtectedRoute component={Search} />}
+              </Route>
+              <Route component={NotFound} />
+            </Switch>
+            <Toaster />
+          </CommandPalette>
         </TooltipProvider>
       </QueryClientProvider>
     </ClerkProvider>
