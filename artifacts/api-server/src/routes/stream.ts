@@ -10,7 +10,7 @@ const router = Router();
 // POST /api/stream/chat
 router.post("/chat", requireAuth, async (req: Request, res: Response) => {
   const userId = getUserId(req);
-  const { chatId, message, model, agentId, useMemory } = req.body;
+  const { chatId, message, model, agentId, useMemory, systemPromptOverride } = req.body;
 
   if (!chatId || !message) {
     res.status(400).json({ error: "chatId and message are required" });
@@ -43,11 +43,11 @@ router.post("/chat", requireAuth, async (req: Request, res: Response) => {
       .where(eq(messagesTable.chatId, parseInt(chatId)))
       .orderBy(asc(messagesTable.createdAt));
 
-    // Build system prompt
-    let systemPrompt =
+    // Build system prompt — use override if provided, else default
+    let systemPrompt = systemPromptOverride ||
       "You are ATOMIX AI, a highly capable and intelligent assistant. Be helpful, accurate, and concise.";
 
-    // Add agent system prompt if specified
+    // Add agent system prompt if specified (overrides everything else)
     if (agentId) {
       const [agent] = await db
         .select()
